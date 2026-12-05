@@ -6,6 +6,22 @@
 natively and emulates the console's system and graphics, from files **you** supply. It is in
 early development: one game runs so far, and compatibility with others varies.
 
+> ### This fork: Series S at 21:9, 2560x1080
+>
+> [Lostwhr/Darner](https://github.com/Lostwhr/Darner) is a fork of
+> [tyr0nsur/Darner](https://github.com/tyr0nsur/Darner). Its branch
+> [`series-s-21x9-2560x1080`](https://github.com/Lostwhr/Darner/tree/series-s-21x9-2560x1080) adds
+> a **2560x1080 (21:9)** picture to the **Series S** profile: the console's own 1080 lines at a
+> 21:9 width, instead of being raised to 2560x1440 and stretched onto a 21:9 monitor. Pick it in
+> F1, PICTURE > PICTURE SIZE > **2560X1080 (21:9)**, or `--series-s --set DARNER_NATIVE_1440P=1
+> --set DARNER_NATIVE_SIZE=2560x1080`. DLSS is required, as with every Series S picture above
+> 1920x1080; outputs wider than 2560 columns fall back to 2560x1080.
+>
+> A ready `darner.exe` is attached to
+> [release v2026.12.06.21x9](https://github.com/Lostwhr/Darner/releases/tag/v2026.12.06.21x9).
+> What changed, how to check it, and what it does not fix are in that branch's README. The branch
+> is not proposed for merging, and this `main` is upstream's source unchanged.
+
 > **Legally obtained games only.** This repository contains no game files, code or assets. You
 > need a game you own, dumped by you from your own console. We only give help for legally
 > obtained and dumped games, and we don't say where to get games. Darner is not affiliated with
