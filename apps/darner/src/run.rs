@@ -398,9 +398,10 @@ pub fn run(
         );
         asked.mode = mode;
     }
-    // Series S with the larger output (`DARNER_NATIVE_1440P`, and `DARNER_NATIVE_SIZE=3840x2160`)
-    // and DLSS: a scene no larger than the 1280x720 the title has room for.
-    let s_output = [native_1440p::width(), native_1440p::height()];
+    // Series S with the larger output (`DARNER_NATIVE_1440P`, and `DARNER_NATIVE_SIZE=3840x2160`
+    // or 2560x1080) and DLSS: a scene no larger than the 1280x720 the title has room for.
+    let series_s = matches!(console, Console::SeriesS);
+    let s_output = [native_1440p::width(series_s), native_1440p::height(series_s)];
     let s_larger = asked.series_s && asked.dlss && output_1440p;
     let mode = if s_larger { asked.mode.for_series_s_output(s_output) } else { asked.mode };
     if mode != asked.mode {
@@ -539,7 +540,6 @@ pub fn run(
     let mut full_scene = None;
     let images = if native_1440p {
         // Series S: its UI pool grown as well (`native_1440p::prepare`).
-        let series_s = matches!(console, Console::SeriesS);
         if upscaler.is_some() && render_1080p {
             println!("display        DARNER_RENDER_1080P is left out: DARNER_DLSS_MODE sets the scene's size");
         }
@@ -553,7 +553,7 @@ pub fn run(
         // The output is the title's own settings' (`native_1440p::prepare`).
         // The host draws the frontend's legacy-canvas triangle by its size
         // (`DARNER_NATIVE_OUTPUT`, `draw.rs`).
-        let output = (native_1440p::width(), native_1440p::height());
+        let output = (native_1440p::width(series_s), native_1440p::height(series_s));
         // SAFETY: nothing else runs yet; the title reads this later.
         unsafe {
             std::env::set_var("DARNER_NATIVE_1440P", "1");
@@ -572,21 +572,21 @@ pub fn run(
         }
         match upscaler.map(|mode| (mode, native_1440p::prepare_upscaler(&mut prepared, mode))) {
             Some((mode, Ok(()))) => {
-                let [rw, rh] = mode.render_size([native_1440p::width(), native_1440p::height()]);
+                let [rw, rh] = mode.render_size([output.0, output.1]);
                 println!(
                     "display        {}x{} SDR, scene {rw}x{rh} through the title's FidelityFX path ({})",
-                    native_1440p::width(),
-                    native_1440p::height(),
+                    output.0,
+                    output.1,
                     mode.name()
                 );
-                cfg.cache_subdir(&format!("images/native-{}x{}-upscaler-{}-sdr{}", native_1440p::width(), native_1440p::height(), mode.name(), if series_s { "-s" } else { "" }))?
+                cfg.cache_subdir(&format!("images/native-{}x{}-upscaler-{}-sdr{}", output.0, output.1, mode.name(), if series_s { "-s" } else { "" }))?
             }
             other => {
                 if let Some((_, Err(e))) = other {
                     println!("upscaling      the title's FidelityFX path was not patched in: {e:#}");
                 }
-                println!("display        {}x{} SDR, scene {w}x{h}", native_1440p::width(), native_1440p::height());
-                cfg.cache_subdir(&format!("images/{}-{}x{}-sdr{}", if render_1080p { "1080p-to" } else { "native" }, native_1440p::width(), native_1440p::height(), if series_s { "-s" } else { "" }))?
+                println!("display        {}x{} SDR, scene {w}x{h}", output.0, output.1);
+                cfg.cache_subdir(&format!("images/{}-{}x{}-sdr{}", if render_1080p { "1080p-to" } else { "native" }, output.0, output.1, if series_s { "-s" } else { "" }))?
             }
         }
     } else if let Some(mode) = upscaler {

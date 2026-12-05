@@ -51,7 +51,14 @@ fn allow_modded() -> bool {
 /// Any other monitor (fewer lines, or taller than 16:9) gets 2560x1440 (see
 /// [`for_monitor`]). The title's window, UI targets and upscaler follow the
 /// output through [`display_mode`].
-pub(super) fn size() -> (u32, u32) {
+///
+/// `series_s`: the Series S profile, whose own picture is already 1080 lines
+/// (1920x1080). A wider output of those lines ([`SERIES_S_WIDE`] columns at
+/// most, 2560x1080 on a 21:9 monitor) starts there as well: the UI targets
+/// keep the height its stock picture has, and its pool is sized for them
+/// ([`ui_pool_s_bytes`]). The 1440-line floor below is the Series X 4K
+/// image's (`starts`).
+pub(super) fn size(series_s: bool) -> (u32, u32) {
     static SIZE: std::sync::OnceLock<(u32, u32)> = std::sync::OnceLock::new();
     *SIZE.get_or_init(|| {
         let asked = std::env::var("DARNER_NATIVE_SIZE").ok().and_then(|v| {
@@ -59,14 +66,24 @@ pub(super) fn size() -> (u32, u32) {
             Some((w.trim().parse::<u32>().ok()?, h.trim().parse::<u32>().ok()?))
         });
         match asked {
-            Some(size) if usable(size) && starts(size) => size,
-            Some(size) if usable(size) && held_to_1440(size).is_some() => {
-                let held = held_to_1440(size).unwrap_or(DEFAULT);
+            Some(size) if usable(size) && starts(size, series_s) => size,
+            Some(size) if usable(size) && held_to_1440(size, series_s).is_some() => {
+                let held = held_to_1440(size, series_s).unwrap_or(DEFAULT);
                 println!(
                     "display        DARNER_NATIVE_SIZE={}x{}: the game does not start with more than 1440 lines in a shape wider than 16:9; {}x{} is used",
                     size.0, size.1, held.0, held.1
                 );
                 held
+            }
+            // Series S asked for 1080 lines wider than the title's own passes
+            // are made for: the widest such output is used instead, not the
+            // 2560x1440 one (see [`SERIES_S_WIDE`]).
+            Some(size) if usable(size) && series_s && size.1 == SERIES_S_LINES => {
+                println!(
+                    "display        DARNER_NATIVE_SIZE={}x{} left out: a 1080-line output on Series S lists up to {} columns; {}x{} is used",
+                    size.0, size.1, SERIES_S_WIDE, SERIES_S_WIDE, SERIES_S_LINES
+                );
+                (SERIES_S_WIDE, SERIES_S_LINES)
             }
             // Fewer than 1440 lines, or taller than 16:9: the title's UI
             // targets are smaller than its pool and it stops at its assert at
@@ -86,12 +103,23 @@ pub(super) fn size() -> (u32, u32) {
             // 74.4%, a ghosted half-head; issues 4015 4044 4058 3735 3707
             // 3246); they follow the output now ([`display_mode`]).
             _ if std::env::var("DARNER_NATIVE_WIDE").as_deref() == Ok("1") => {
-                monitor_size().map_or(DEFAULT, for_monitor)
+                monitor_size().map_or(DEFAULT, |monitor| for_monitor(monitor, series_s))
             }
             _ => DEFAULT,
         }
     })
 }
+
+/// The Series S picture's own lines: the game's 1920x1080 output. A wider
+/// output of those lines is the same UI targets' height, and its pool is
+/// sized for them ([`ui_pool_s_bytes`]), so the 1440-line floor of the
+/// Series X image does not hold it back.
+const SERIES_S_LINES: u32 = 1080;
+/// The widest output a 1080-line picture keeps on Series S: past 2560
+/// columns the title's own passes, made 2560 wide, left a seam before
+/// [`display_mode`] (see [`size`]); 2560 is also the width the title itself
+/// draws at 1440p.
+const SERIES_S_WIDE: u32 = 2560;
 
 /// The output size before this was settable, and still the one for 16:9.
 const DEFAULT: (u32, u32) = (2560, 1440);
@@ -100,21 +128,24 @@ const DEFAULT: (u32, u32) = (2560, 1440);
 /// taller than 16:9 (see [`for_monitor`]), or more lines in 16:9 exactly
 /// (3840x2160). A wider shape with more than 1440 lines does not start
 /// (3840x1600 on the release, 2026-12-03): [`held_to_1440`] gives it 1440.
-fn starts((w, h): (u32, u32)) -> bool {
+/// On Series S, which itself draws at 1080 lines, a wider 1080-line output
+/// starts too, up to [`SERIES_S_WIDE`] columns.
+fn starts((w, h): (u32, u32), series_s: bool) -> bool {
     let wide = u64::from(w) * 9 >= u64::from(h) * 16;
     let sixteen_nine = u64::from(w) * 9 == u64::from(h) * 16;
     wide && (h == DEFAULT.1 || (h > DEFAULT.1 && sixteen_nine))
+        || (series_s && h == SERIES_S_LINES && u64::from(w) * 9 > u64::from(h) * 16 && w <= SERIES_S_WIDE)
 }
 
 /// A shape wider than 16:9 with more than 1440 lines, held to 1440 lines
 /// with its width in proportion (a multiple of 8): 3840x1600 gives 3456x1440.
-fn held_to_1440((w, h): (u32, u32)) -> Option<(u32, u32)> {
+fn held_to_1440((w, h): (u32, u32), series_s: bool) -> Option<(u32, u32)> {
     if h <= DEFAULT.1 || u64::from(w) * 9 <= u64::from(h) * 16 {
         return None;
     }
     let width = (u64::from(DEFAULT.1) * u64::from(w) / u64::from(h)) as u32 / 8 * 8;
     let size = (width, DEFAULT.1);
-    (usable(size) && starts(size)).then_some(size)
+    (usable(size) && starts(size, series_s)).then_some(size)
 }
 
 /// The output size for a `DARNER_ASPECT` value: the shape at 1440 lines,
@@ -138,13 +169,19 @@ fn usable((w, h): (u32, u32)) -> bool {
 }
 
 /// The output size for a monitor of `w` by `h` pixels (see [`size`]).
-fn for_monitor((w, h): (u32, u32)) -> (u32, u32) {
+fn for_monitor((w, h): (u32, u32), series_s: bool) -> (u32, u32) {
     if w == 0 || h == 0 {
         return DEFAULT;
     }
     // 16:9 within 1%: as before.
     if (u64::from(w) * 9).abs_diff(u64::from(h) * 16) * 100 <= u64::from(h) * 16 {
         return DEFAULT;
+    }
+    // Series S: a wider monitor of its own 1080 lines keeps its shape, the
+    // width held to [`SERIES_S_WIDE`] (2560x1080 on 21:9).
+    if series_s && h == SERIES_S_LINES && u64::from(w) * 9 > u64::from(h) * 16 {
+        let size = ((w.min(SERIES_S_WIDE)) / 8 * 8, SERIES_S_LINES);
+        return if usable(size) && starts(size, true) { size } else { DEFAULT };
     }
     // Only a wider monitor with room for 1440 lines keeps its shape. Below
     // 1440 lines (1920x1200, 2560x1080, 3840x1080, or a scaled ultrawide:
@@ -177,11 +214,11 @@ fn monitor_size() -> Option<(u32, u32)> {
     None
 }
 
-pub(super) fn width() -> u32 {
-    size().0
+pub(super) fn width(series_s: bool) -> u32 {
+    size(series_s).0
 }
-pub(super) fn height() -> u32 {
-    size().1
+pub(super) fn height(series_s: bool) -> u32 {
+    size(series_s).1
 }
 /// The SDR mode: the last of the five display modes the title lists for its
 /// output (16 bytes: width, height, refresh rate; the list is made at
@@ -295,12 +332,15 @@ fn ui_pool_bytes(targets: (u32, u32)) -> Result<u32> {
     Ok(u32::try_from(bytes.next_multiple_of(2 << 20))?)
 }
 
-/// The Series S UI pool for `output`: the 2560x1440 targets' size (as on
-/// Series X), and at a 3840x2160 output (`DARNER_NATIVE_SIZE=3840x2160`,
-/// experimental, with DLSS) room for 3840x2160 targets, 0x8000000 (128 MiB),
-/// with which a Series S start reached the world (2026-12-02).
+/// The Series S UI pool for `output`: its own targets' size, by the same
+/// formula as the Series X one (Series S's stock 1920x1080 pool comes out
+/// exactly: 0x5200000), so 0x5E00000 (94 MiB) at 2560x1440 or 2560x1080,
+/// 106 MiB at 3440x1440 and 0x8000000 (128 MiB) at 3840x2160, with which a
+/// Series S start reached the world (2026-12-02). Sizing it for another
+/// target than the output makes leaves more than the 0x1FFFFF the title's
+/// assert allows over (`int3` at `0x247AF2D`).
 fn ui_pool_s_bytes(output: (u32, u32)) -> Result<u32> {
-    ui_pool_bytes(if output == (3840, 2160) { output } else { DEFAULT })
+    ui_pool_bytes(output)
 }
 
 /// Patches `image` for the output ([`size`]); the scene is drawn at the
@@ -309,7 +349,7 @@ fn ui_pool_s_bytes(output: (u32, u32)) -> Result<u32> {
 /// 82 MiB holds two 3840x2160 legacy surfaces and two 1920x1080 targets, not
 /// 1440p ones ([`ui_pool_s_bytes`]).
 pub(super) fn prepare(image: &mut PreparedImage, render_1080p: bool, series_s: bool) -> Result<(u32, u32)> {
-    prepare_for(image, render_1080p, series_s, size())
+    prepare_for(image, render_1080p, series_s, size(series_s))
 }
 
 fn prepare_for(image: &mut PreparedImage, render_1080p: bool, series_s: bool, output: (u32, u32)) -> Result<(u32, u32)> {
@@ -488,6 +528,17 @@ fn field<const N: usize>(image: &mut PreparedImage, rva: u32) -> Result<&mut [u8
 mod tests {
     use super::*;
 
+    /// `DARNER_NATIVE_SIZE=2560x1080` is an output the Series S profile takes:
+    /// its own 1080 lines, wider than 16:9 at the title's 2560 columns. (The
+    /// size is cached once per process, as the console does not change.)
+    #[test]
+    fn a_1080_line_output_is_taken_on_series_s() {
+        // SAFETY: the only test reading these; `size` is cached after it.
+        unsafe { std::env::set_var("DARNER_NATIVE_SIZE", "2560x1080") };
+        assert_eq!(size(true), (2560, 1080));
+        unsafe { std::env::remove_var("DARNER_NATIVE_SIZE") };
+    }
+
     /// With the retail executable named by `DARNER_DISPLAY_PROFILE_TEST_IMAGE`
     /// (not part of the repository): the four fields hold what a 1440p
     /// output needs, for both scene sizes; without it, nothing is checked.
@@ -506,30 +557,45 @@ mod tests {
 
     #[test]
     fn the_output_follows_the_monitor_shape() {
-        assert_eq!(for_monitor((1920, 1080)), (2560, 1440));
-        assert_eq!(for_monitor((3840, 2160)), (2560, 1440));
-        assert_eq!(for_monitor((3440, 1440)), (3440, 1440));
-        assert_eq!(for_monitor((5120, 1440)), (5120, 1440));
-        assert_eq!(for_monitor((5120, 2160)), (3408, 1440));
-        assert_eq!(for_monitor((3840, 1820)), (3032, 1440));
-        assert_eq!(for_monitor((0, 0)), (2560, 1440));
-        // Below 1440 lines or taller than 16:9: 2560x1440, which starts.
-        assert_eq!(for_monitor((2560, 1080)), (2560, 1440));
-        assert_eq!(for_monitor((3840, 1080)), (2560, 1440));
-        assert_eq!(for_monitor((4096, 1152)), (2560, 1440));
-        assert_eq!(for_monitor((2752, 1152)), (2560, 1440));
-        assert_eq!(for_monitor((1920, 1200)), (2560, 1440));
-        assert_eq!(for_monitor((2560, 1600)), (2560, 1440));
-        assert_eq!(for_monitor((3840, 2400)), (2560, 1440));
+        for series_s in [false, true] {
+            assert_eq!(for_monitor((1920, 1080), series_s), (2560, 1440));
+            assert_eq!(for_monitor((3840, 2160), series_s), (2560, 1440));
+            assert_eq!(for_monitor((3440, 1440), series_s), (3440, 1440));
+            assert_eq!(for_monitor((5120, 1440), series_s), (5120, 1440));
+            assert_eq!(for_monitor((5120, 2160), series_s), (3408, 1440));
+            assert_eq!(for_monitor((3840, 1820), series_s), (3032, 1440));
+            assert_eq!(for_monitor((0, 0), series_s), (2560, 1440));
+            // Below 1440 lines or taller than 16:9: 2560x1440, which starts.
+            assert_eq!(for_monitor((4096, 1152), series_s), (2560, 1440));
+            assert_eq!(for_monitor((2752, 1152), series_s), (2560, 1440));
+            assert_eq!(for_monitor((1920, 1200), series_s), (2560, 1440));
+            assert_eq!(for_monitor((2560, 1600), series_s), (2560, 1440));
+            assert_eq!(for_monitor((3840, 2400), series_s), (2560, 1440));
+        }
+        // Series S on a 1080-line 21:9 monitor: its own lines, its shape.
+        assert_eq!(for_monitor((2560, 1080), true), (2560, 1080));
+        assert_eq!(for_monitor((2560, 1080), false), (2560, 1440));
+        assert_eq!(for_monitor((3440, 1080), true), (2560, 1080));
+        // Wider than the 2560 columns the title's own passes are made for.
+        assert_eq!(for_monitor((3840, 1080), true), (2560, 1080));
+        assert_eq!(for_monitor((3840, 1080), false), (2560, 1440));
         // An asked size the title starts with: 1440 lines or more, no taller than 16:9.
-        assert!(starts((2560, 1440)) && starts((3840, 2160)) && starts((3440, 1440)));
-        assert!(!starts((1920, 1080)) && !starts((2560, 1600)) && !starts((1280, 720)));
-        // A wide shape over 1440 lines did not start (3840x1600): held to 1440 lines.
-        assert!(!starts((3840, 1600)) && !starts((5120, 2160)));
-        assert_eq!(held_to_1440((3840, 1600)), Some((3456, 1440)));
-        assert_eq!(held_to_1440((5120, 2160)), Some((3408, 1440)));
-        assert_eq!(held_to_1440((3840, 2160)), None);
-        assert_eq!(held_to_1440((3440, 1440)), None);
+        for series_s in [false, true] {
+            assert!(starts((2560, 1440), series_s) && starts((3840, 2160), series_s) && starts((3440, 1440), series_s));
+            assert!(!starts((1920, 1080), series_s) && !starts((2560, 1600), series_s) && !starts((1280, 720), series_s));
+            // A wide shape over 1440 lines did not start (3840x1600): held to 1440 lines.
+            assert!(!starts((3840, 1600), series_s) && !starts((5120, 2160), series_s));
+            assert_eq!(held_to_1440((3840, 1600), series_s), Some((3456, 1440)));
+            assert_eq!(held_to_1440((5120, 2160), series_s), Some((3408, 1440)));
+            assert_eq!(held_to_1440((3840, 2160), series_s), None);
+            assert_eq!(held_to_1440((3440, 1440), series_s), None);
+        }
+        // Series S draws at 1080 lines already: a wider output of those lines
+        // starts, up to 2560 columns (and not on the Series X image).
+        assert!(starts((2560, 1080), true));
+        assert!(!starts((2560, 1080), false) && !starts((1920, 1080), true));
+        assert!(!starts((3840, 1080), true) && !starts((2560, 900), true));
+        assert!(!starts((2560, 1200), true));
     }
 
     /// The pool sizes by the formula: Series S's stock one (1920x1080
@@ -548,8 +614,12 @@ mod tests {
     fn ui_pool_sizes() {
         assert_eq!(ui_pool_bytes((1920, 1080)).unwrap(), 0x520_0000);
         assert_eq!(ui_pool_bytes(DEFAULT).unwrap(), 0x5e0_0000);
+        // Series S's pool is its targets', by the same formula: the 1440p one
+        // as before, 106 MiB at 3440x1440, and less than that at 2560x1080.
         assert_eq!(ui_pool_s_bytes(DEFAULT).unwrap(), 0x5e0_0000);
-        assert_eq!(ui_pool_s_bytes((3440, 1440)).unwrap(), 0x5e0_0000);
+        assert_eq!(ui_pool_s_bytes((3440, 1440)).unwrap(), 106 << 20);
+        assert_eq!(ui_pool_s_bytes((2560, 1080)).unwrap(), ui_pool_bytes((2560, 1080)).unwrap());
+        assert!(ui_pool_s_bytes((2560, 1080)).unwrap() < ui_pool_bytes(DEFAULT).unwrap());
         assert_eq!(ui_pool_s_bytes((3840, 2160)).unwrap(), 0x800_0000);
     }
 
@@ -591,7 +661,7 @@ mod tests {
         // so the title's display size is the output.
         let monitors = [(3440, 1440), (5120, 1440), (5120, 2160), (3840, 1600), (3840, 1820), (6880, 2880), (7680, 2160)];
         let asked = [(2560, 1080), (3840, 1080), (1920, 1200), (2304, 1440), (3200, 1800), (7680, 4320)];
-        for output in monitors.map(for_monitor).into_iter().chain(asked) {
+        for output in monitors.map(|m| for_monitor(m, false)).into_iter().chain(asked) {
             assert!(usable(output), "{output:?}");
             if output != DEFAULT {
                 assert_eq!(display_mode(output), Some(output));

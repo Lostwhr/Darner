@@ -1616,6 +1616,8 @@ fn settings(o: &Play, menu: &[(String, String)], streamline: Option<&Path>) -> (
 /// does that by itself; a `--set` of either still wins).
 fn s_output_switches(saved: Option<&str>) -> Option<&'static [(&'static str, &'static str)]> {
     match saved? {
+        // The 1080-line 21:9 picture: Series S's own lines at a 21:9 width.
+        "wide" => Some(&[("DARNER_NATIVE_1440P", "1"), ("DARNER_NATIVE_SIZE", "2560x1080")]),
         "1440" => Some(&[("DARNER_NATIVE_1440P", "1")]),
         "4k" => Some(&[("DARNER_NATIVE_1440P", "1"), ("DARNER_NATIVE_SIZE", "3840x2160")]),
         _ => None,

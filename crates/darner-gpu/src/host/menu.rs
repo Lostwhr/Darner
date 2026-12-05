@@ -603,7 +603,8 @@ const ITEMS: &[Item] = &[
     // The shape of the Series X 1440p picture, under the console it is for.
     Item { var: ASPECT, label: "menu.setting.aspect_ratio", values: &[("", "16:9"), ("16:10", "16:10 (2304X1440)"), ("21:9", "21:9 (3440X1440)"), ("32:9", "32:9 (5120X1440)"), ("4:3", "4:3 (1920X1440)")], live: false },
     // Series S's picture above 1920x1080 (DARNER_NATIVE_1440P, DARNER_NATIVE_SIZE): needs DLSS.
-    Item { var: S_OUT, label: "menu.setting.output_size", values: &[("", "menu.option.output_size.default"), ("1440", "2560X1440"), ("4k", "3840X2160")], live: false },
+    // 2560X1080 keeps the height its own picture has, the width of a 21:9 monitor.
+    Item { var: S_OUT, label: "menu.setting.output_size", values: &[("", "menu.option.output_size.default"), ("wide", "2560X1080 (21:9)"), ("1440", "2560X1440"), ("4k", "3840X2160")], live: false },
     // At the top: what holds the frame rate back, and what helps (panel.rs, `Advisor`; F2).
     Item { var: "DARNER_ADVISOR", label: "menu.setting.advisor", values: &[("0", "menu.value.off"), ("1", "menu.value.on")], live: true },
     // The launcher's own choices.
@@ -1629,6 +1630,7 @@ fn large_series_s_resolution(
     scene: &str, picture: &str, dlss: &str, pc_fsr: bool, streamline_configured: bool,
 ) -> Option<(String, Option<String>)> {
     let output = match picture {
+        "wide" => [2560, 1080],
         "1440" => [2560, 1440],
         "4k" => [3840, 2160],
         _ => return None,
