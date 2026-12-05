@@ -401,7 +401,7 @@ pub fn run(
     // Series S with the larger output (`DARNER_NATIVE_1440P`, and `DARNER_NATIVE_SIZE=3840x2160`
     // or 2560x1080) and DLSS: a scene no larger than the 1280x720 the title has room for.
     let series_s = matches!(console, Console::SeriesS);
-    let s_output = [native_1440p::width(series_s), native_1440p::height(series_s)];
+    let s_output = [native_1440p::width(), native_1440p::height()];
     let s_larger = asked.series_s && asked.dlss && output_1440p;
     let mode = if s_larger { asked.mode.for_series_s_output(s_output) } else { asked.mode };
     if mode != asked.mode {
@@ -553,7 +553,7 @@ pub fn run(
         // The output is the title's own settings' (`native_1440p::prepare`).
         // The host draws the frontend's legacy-canvas triangle by its size
         // (`DARNER_NATIVE_OUTPUT`, `draw.rs`).
-        let output = (native_1440p::width(series_s), native_1440p::height(series_s));
+        let output = (native_1440p::width(), native_1440p::height());
         // SAFETY: nothing else runs yet; the title reads this later.
         unsafe {
             std::env::set_var("DARNER_NATIVE_1440P", "1");

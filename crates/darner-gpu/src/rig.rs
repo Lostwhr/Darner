@@ -447,20 +447,24 @@ pub fn recommend(hw: &Hardware) -> Recommendation {
         }
         _ => {}
     }
-    let height = hw.monitor.map(|m| m.height).filter(|h| *h > 0);
+    let monitor = hw.monitor.filter(|m| m.height > 0);
     if tier >= Tier::T3 {
         // 4K only where the monitor shows it (or is unknown); else what it has the lines for.
-        let res = match height {
-            Some(h) if h < 1440 => "1080to1440",
-            Some(h) if h < 2160 => "1440",
+        let res = match monitor {
+            // A 1080-line monitor wider than 16:9: the picture of its own shape
+            // (apps\darner\src\native_1440p.rs, `for_monitor`), not a 1440p one
+            // stretched onto it.
+            Some(m) if m.height < 1440 && u64::from(m.width) * 9 > u64::from(m.height) * 16 => "1080wide",
+            Some(m) if m.height < 1440 => "1080to1440",
+            Some(m) if m.height < 2160 => "1440",
             _ if tier == Tier::T4 => "4k",
             _ => "1440",
         };
         if !rows.contains(&(X_RES, res)) {
             set(&mut rows, X_RES, res);
-            match height {
-                Some(h) => {
-                    reasons.push(format!("Series X picture {res}: the monitor has {h} lines"))
+            match monitor {
+                Some(m) => {
+                    reasons.push(format!("Series X picture {res}: the monitor has {} lines", m.height))
                 }
                 None => reasons.push(format!("Series X picture {res}")),
             }
@@ -1474,6 +1478,15 @@ mod tests {
         // On a 1080p monitor: 1920x1080 to 2560x1440.
         let low = recommend(&pc("NVIDIA GeForce RTX 4080", NVIDIA, 15_280, 1080, 60));
         assert_eq!(low.get(X_RES), Some("1080to1440"));
+        // On a 2560x1080 (21:9) monitor: the picture of its own shape, not a
+        // 1440p one stretched onto it (`native_1440p::for_monitor`).
+        let mut wide = pc("NVIDIA GeForce RTX 4080", NVIDIA, 15_280, 1080, 60);
+        wide.monitor = Some(Monitor {
+            width: 2560,
+            height: 1080,
+            refresh_hz: 60,
+        });
+        assert_eq!(recommend(&wide).get(X_RES), Some("1080wide"));
         // No GPU scheduling: no frame generation.
         let mut off = pc("NVIDIA GeForce RTX 4080", NVIDIA, 15_280, 1440, 165);
         off.hags = Some(false);

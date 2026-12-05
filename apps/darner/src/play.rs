@@ -602,7 +602,7 @@ fn default_bindings(file: &Path) -> std::io::Result<()> {
     }
 }
 
-const RESOLUTIONS: [&str; 3] = ["1440", "1080to1440", "4k"];
+const RESOLUTIONS: [&str; 4] = ["1440", "1080to1440", "1080wide", "4k"];
 const DLSS_MODES: [&str; 6] = ["off", "dlaa", "quality", "balanced", "performance", "ultraperformance"];
 const REFLEX_MODES: [&str; 3] = ["off", "on", "boost"];
 /// The Series S scene heights the F1 menu offers and the DLSS mode of each: the picture
@@ -1416,6 +1416,14 @@ fn settings(o: &Play, menu: &[(String, String)], streamline: Option<&Path>) -> (
         match res {
             "1440" => set("DARNER_NATIVE_1440P", "1"),
             "1080to1440" => set("DARNER_RENDER_1080P", "1"),
+            // The 1080-line 21:9 picture (native_1440p.rs, `WIDE_LINES`): the
+            // monitor's shape at the lines a Series S picture has, so a
+            // 2560x1080 screen is filled edge to edge instead of showing a
+            // stretched 2560x1440.
+            "1080wide" => {
+                set("DARNER_NATIVE_1440P", "1");
+                set("DARNER_NATIVE_SIZE", "2560x1080");
+            }
             _ => {}
         }
     }

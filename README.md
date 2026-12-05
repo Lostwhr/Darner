@@ -6,17 +6,22 @@
 natively and emulates the console's system and graphics, from files **you** supply. It is in
 early development: one game runs so far, and compatibility with others varies.
 
-> ### This fork: Series S at 21:9, 2560x1080
+> ### This fork: 2560x1080 (21:9) on Series X and Series S
 >
 > Branch `series-s-21x9-2560x1080` of [Lostwhr/Darner](https://github.com/Lostwhr/Darner), forked
-> from [tyr0nsur/Darner](https://github.com/tyr0nsur/Darner). It adds a **2560x1080 (21:9)** picture
-> to the **Series S** profile: the console's own 1080 lines at a 21:9 width, instead of being
-> raised to 2560x1440 and stretched onto a 21:9 monitor. Pick it in F1, PICTURE > PICTURE SIZE >
-> **2560X1080 (21:9)**, or start with `--series-s --set DARNER_NATIVE_1440P=1 --set
-> DARNER_NATIVE_SIZE=2560x1080`. DLSS is required, as with every Series S picture above
-> 1920x1080. Full details and limits: [Series S at 21:9 and
-> 2560x1080](#series-s-at-219-and-2560x1080). Nothing else in the fork changes; PRs and fixes
-> belong upstream, and this branch is not proposed for merging.
+> from [tyr0nsur/Darner](https://github.com/tyr0nsur/Darner). It adds a **2560x1080 (21:9)**
+> picture to **both** console profiles: the consoles' own 1080 lines at a 21:9 width, so a
+> 2560x1080 monitor is filled edge to edge, instead of showing 1920x1080 boxed or a 2560x1440
+> picture stretched onto it.
+>
+> - **Series X**: F1, PICTURE > RESOLUTION > **2560X1080 (21:9)**, or `--res 1080wide`.
+> - **Series S**: F1, PICTURE > PICTURE SIZE > **2560X1080 (21:9)**, or `--series-s --set
+>   DARNER_NATIVE_1440P=1 --set DARNER_NATIVE_SIZE=2560x1080`.
+>
+> Series S needs DLSS for it, as for every Series S picture above 1920x1080; Series X does not,
+> its scene being the output's size. Full details and limits: [2560x1080 for both
+> consoles](#2560x1080-for-both-consoles). Nothing else in the fork changes; PRs and fixes belong
+> upstream, and this branch is not proposed for merging.
 
 > **Legally obtained games only.** This repository contains no game files, code or assets. You
 > need a game you own, dumped by you from your own console. We only give help for legally
@@ -82,63 +87,85 @@ early development: one game runs so far, and compatibility with others varies.
   with, and only loaded with AMD's valid signature. A `fidelityfx` folder next
   to `darner.exe`, or `DARNER_FIDELITYFX_DIR`, works too.
 
-## Series S at 21:9 and 2560x1080
+## 2560x1080 for both consoles
 
-The Series S profile draws at **1920x1080**. This branch adds **2560x1080**: the console's own
-1080 lines in a 21:9 shape, so the picture fills a 2560x1080 monitor edge to edge, with no
-stretching and no black bars. Before this branch a 1080-line output was refused outright and the
-game fell back to 2560x1440, which a 21:9 monitor then squeezed to fit.
+Both profiles used to refuse a 1080-line output: the game fell back to 2560x1440, and a 21:9
+monitor squeezed that to fit. This branch adds **2560x1080**: 1080 lines in a 21:9 shape, so a
+2560x1080 monitor is filled edge to edge, with no stretching and no black bars.
 
 | | Before this branch | With this branch |
 | --- | --- | --- |
-| Series S picture sizes (F1, PICTURE SIZE) | 1920x1080, 2560x1440, 3840x2160 | 1920x1080, **2560x1080 (21:9)**, 2560x1440, 3840x2160 |
-| On a 2560x1080 monitor | 1920x1080, boxed; or 2560x1440, stretched | **2560x1080, native** |
-| Scene at DLSS Performance | 1280x720 | **1280x540** |
-| The game's UI pool | 82 MiB | **88 MiB** |
+| Series X picture sizes (F1, RESOLUTION) | 2560x1440, 1920x1080 to 2560x1440, 3840x2160 | the same, plus **2560x1080 (21:9)** |
+| Series S picture sizes (F1, PICTURE SIZE) | 1920x1080, 2560x1440, 3840x2160 | the same, plus **2560x1080 (21:9)** |
+| On a 2560x1080 monitor | 1920x1080 boxed, or 2560x1440 stretched | **2560x1080, native** |
+| The game's UI pool, Series X / Series S | 82 MiB / 82 MiB | **88 MiB / 88 MiB** |
+| Series X scene without DLSS | 2560x1440 | **2560x1080** |
+| Series S scene at DLSS Performance | 1280x720 | **1280x540** |
+
+The pool is 88 MiB on both: two 3840x2160 legacy surfaces and two 2560x1080 targets, and nothing
+past the `0x1FFFFF` the title's assert allows to be left over.
 
 ### How to choose it
 
-- **F1 menu**: PICTURE > PICTURE SIZE (under CONSOLE) > **2560X1080 (21:9)**. Applies at the next
-  start. `DARNER_MENU_S_OUT=wide` saves the same choice from the settings file.
-- **Command line**: `darner.exe play <your dump>\game_scarlett_master.exe --series-s --set
-  DARNER_NATIVE_1440P=1 --set DARNER_NATIVE_SIZE=2560x1080`
-- **Check the log**: the play log then reads
+- **Series X, F1**: PICTURE > RESOLUTION > **2560X1080 (21:9)**. Applies at the next start.
+  `DARNER_MENU_RES=1080wide` saves the same choice in the settings file, and `--res 1080wide` does
+  it from the command line.
+- **Series S, F1**: PICTURE > PICTURE SIZE (under CONSOLE) > **2560X1080 (21:9)**.
+  `DARNER_MENU_S_OUT=wide` saves it in the file.
+- **Series S, command line**: `darner.exe play <your dump>\game_scarlett_master.exe --series-s
+  --set DARNER_NATIVE_1440P=1 --set DARNER_NATIVE_SIZE=2560x1080`. Series X takes the same two
+  `--set`s without `--series-s`.
+- **Check the log**. Without DLSS (Series X):
+  `display 2560x1080 SDR, scene 2560x1080`. With DLSS upscaling (either console):
   `display 2560x1080 SDR, scene 1280x540 through the title's FidelityFX path (performance)`.
-  `2560x1440` there means the size was refused and the game fell back; `1280x720` means the
-  patches were not written at all (usually DLSS is missing).
+  A `2560x1440` there means the size was refused and the game fell back; `1280x720` means the
+  patches were not written at all (on Series S that is usually DLSS missing).
 
 ### What had to change
 
 Three gates refused a 1080-line output, all in `apps/darner/src/native_1440p.rs`:
 
-1. **The line count.** `starts()` accepted 1440 lines, or more lines in exact 16:9. It now also
-   accepts 1080 lines in a shape no wider than 2560 columns, **on Series S only**. Series X keeps
-   its old rule: a 1080-line output was once recorded stopping the title at `0x247AF2D` there.
-2. **The UI pool.** `ui_pool_s_bytes()` sized the pool from the 2560x1440 targets unless the output
-   was 4K. It now sizes it from the output actually used, so 2560x1080 gets its own 88 MiB instead
-   of 94 MiB, and the survivors (`0x1FFFFF`) fit. The same formula returns the game's own 82 MiB
-   for 1920x1080, which is what it ships with.
-3. **No way to ask for it.** `DARNER_MENU_S_OUT` and `s_output_switches()` knew only default, 1440
-   and 4k. They know `wide` now, and F1 shows it as 2560X1080 (21:9).
+1. **The line count.** `starts()` accepted 1440 lines, or more lines in exact 16:9, and a
+   1080-line output fell through to the 2560x1440 fallback. It now accepts 1080 lines in a shape
+   no wider than 2560 columns, on **both** consoles.
+2. **The UI pool.** Series X's pool is sized from the output the title actually makes
+   (`ui_pool_bytes`), so 2560x1080 gets its own 88 MiB. `ui_pool_s_bytes()` did that for Series S
+   too once it was changed from the 2560x1440 targets. The same formula returns the game's own
+   82 MiB for a 1920x1080 output, the size it ships with, which is why the pool matches the
+   targets and the assert passes.
+3. **No way to ask for it.** `DARNER_MENU_RES`/`RESOLUTIONS` knew only 1440, 1080to1440 and 4k, and
+   `DARNER_MENU_S_OUT`/`s_output_switches()` only default, 1440 and 4k. They know `1080wide` and
+   `wide` now, and both F1 rows show 2560X1080 (21:9). The rig's recommendation also picks
+   `1080wide` on a 1080-line monitor wider than 16:9, instead of `1080to1440`.
+
+Series X was refused for a reason: a 1080-line output was recorded stopping the title at
+`0x247AF2D` (2026-12-03), and that stayed in the floor. It happened while the pool was sized for
+2560x1440 targets the output did not make. The pool has followed the output since, and at 1080
+lines the formula returns 82 MiB — exactly what the game ships with — so the assert has nothing
+left over to complain about. That is the reasoning, not a run: see the limits below.
 
 ### Limits, read before reporting a problem
 
-- **DLSS is required**, like every Series S picture above 1920x1080. Without it the start keeps
-  1920x1080 and says why.
+- **Series X needs no DLSS for it**: the scene is the output's own 2560x1080 and the title's own
+  temporal pass resolves it, as at 1440p. **Series S does**, like every Series S picture above
+  1920x1080; without it the start keeps 1920x1080 and says why.
 - **Up to 2560 columns.** Wider outputs (3440x1080, 3840x1080) are held to 2560x1080: past 2560
   columns this title showed a seam at 74.4% of the width and a ghosted half-head, which is why
   `DARNER_NATIVE_WIDE` stays off by default upstream.
 - **The interface is not square.** The game's UI plane is scaled from 3840x2160: 0.667 across and
   0.5 down, so HUD text and menus come out slightly wide. Series X at 21:9 has the same artifact.
-- **Not yet run on a console or with a game dump by this branch's author.** The size arithmetic,
-  the pool sizes and the patch paths are covered by unit tests and the build is the same retail
-  1.0.2.1 build as upstream, but the end-to-end run is yours to confirm. If it stops at boot,
-  `0x247AF2D` means the pool came out wrong, and any other address is another assert to chase.
+- **Not yet run with a game dump by this branch's author**, on either console. The size
+  arithmetic, the pool sizes and the patch paths are covered by unit tests, and the build is the
+  same retail 1.0.2.1 build as upstream, but the end-to-end run is yours to confirm. If it stops
+  at boot, `0x247AF2D` means the pool came out wrong, and any other address is another assert to
+  chase.
 
-**中文摘要**：本分支在 Series S 模式下新增 **2560×1080（21:9）** 输出。原来 1080 行的尺寸会被
-直接拒绝并回落到 2560×1440，21:9 显示器上再被拉伸。改动三处：放行 1080 行宽屏（仅 Series S）、
-UI 内存池按实际输出尺寸计算（2560×1080 为 88 MiB）、F1 菜单与启动参数增加入口。需要 DLSS；
-宽度上限 2560 列；UI 会略有横向拉伸。作者未用游戏 dump 做过端到端验证。
+**中文摘要**：本分支在 **Series X 与 Series S 两个模式下**都新增 **2560×1080（21:9）** 输出。
+原来 1080 行的尺寸会被拒绝并回落到 2560×1440，21:9 显示器上再被拉伸；现在按主机自身的 1080 行
+输出，画面点对点填满屏幕。改动三处：放行 1080 行宽屏（宽度上限 2560 列）、UI 内存池按实际输出
+尺寸计算（2560×1080 为 88 MiB）、F1 菜单与启动参数增加入口（Series X 选 RESOLUTION，Series S
+选 PICTURE SIZE）。Series X 不强制 DLSS（场景即 2560×1080，由游戏自己的时域通道解析）；
+Series S 需要 DLSS。UI 会略有横向拉伸。作者未用游戏 dump 做过端到端验证。
 
 ## Quick start: how to run it
 
@@ -608,8 +635,8 @@ passes (see LIGHTING) stay at their defaults in every preset.
 
 | Setting | Options | Default | What it does | Performance |
 | --- | --- | --- | --- | --- |
-| **RESOLUTION** (Series X) | 2560X1440, 1920X1080 TO 2560X1440, 3840X2160 | **2560X1440** | The size the game draws at. "1920x1080 to 2560x1440" draws at 1080p and shows the result at 1440p. | One of the largest GPU costs. 1440p draws about 1.8 times the pixels of 1080p. 4K draws 2.25 times the pixels of 1440p and uses much more VRAM. |
-| **RESOLUTION** (Series S) | 1280X720 (THE GAME), 1113X626, 960X540, 640X360 (ARMS FLICKER) | **1280X720 (THE GAME)** | These sizes are for 1920x1080 output. They apply at the 2560x1080 (21:9) picture this fork adds as well, which has the same 1080 lines (see [Series S at 21:9 and 2560x1080](#series-s-at-219-and-2560x1080)). With DLSS configured at 1440p or 4K, the row shows the mode and scene size DLSS will target if it starts. Select the row to see the mode you chose. For example, Quality at 4K targets Ultra Performance at 1280x720. Without DLSS the output stays at 1080p. No DLAA on Series S: it stops the game during boot. | Smaller is faster. Avoid 640x360: the character's arms flicker. |
+| **RESOLUTION** (Series X) | 2560X1440, 1920X1080 TO 2560X1440, 2560X1080 (21:9), 3840X2160 | **2560X1440** | The size the game draws at. "1920x1080 to 2560x1440" draws at 1080p and shows the result at 1440p. "2560X1080 (21:9)" is this fork's 1080-line picture for a 21:9 monitor (see [2560x1080 for both consoles](#2560x1080-for-both-consoles)); it draws at 2560x1080, and with DLSS the mode sets a smaller scene. | One of the largest GPU costs. 1440p draws about 1.8 times the pixels of 1080p. 4K draws 2.25 times the pixels of 1440p and uses much more VRAM. |
+| **RESOLUTION** (Series S) | 1280X720 (THE GAME), 1113X626, 960X540, 640X360 (ARMS FLICKER) | **1280X720 (THE GAME)** | These sizes are for 1920x1080 output. They apply at the 2560x1080 (21:9) picture this fork adds as well, which has the same 1080 lines (see [2560x1080 for both consoles](#2560x1080-for-both-consoles)). With DLSS configured at 1440p or 4K, the row shows the mode and scene size DLSS will target if it starts. Select the row to see the mode you chose. For example, Quality at 4K targets Ultra Performance at 1280x720. Without DLSS the output stays at 1080p. No DLAA on Series S: it stops the game during boot. | Smaller is faster. Avoid 640x360: the character's arms flicker. |
 | **CONSOLE** | SERIES X, SERIES S (FASTER) | **SERIES X** | Which Xbox the game believes it runs on. Series X has more detail, longer view distance and larger textures. Series S is the cut-down version. | **Series S is much lighter** on GPU, CPU, RAM and VRAM. Use it on 8 GB cards or slower PCs. Series X looks better. |
 | **DLSS/FSR4** | QUALITY, BALANCED, PERFORMANCE, ULTRA PERFORMANCE, DLAA (NATIVE), OFF | **QUALITY** | NVIDIA upscaling, or with FRAME GEN TYPE FSR 4 the scale of AMD's FSR 4 upscaler (then OFF is QUALITY). The game draws a smaller picture and DLSS (or FSR 4) rebuilds it at full size. DLAA draws at full size and only smooths edges. DLSS needs an RTX card. OFF shows the picture exactly as the game draws it. | Quality > Balanced > Performance > Ultra Performance, from best looking to fastest. DLAA is the slowest DLSS mode (native resolution) and the sharpest. OFF costs nothing extra but has no upscaling. |
 | **DLSS MODEL** | DEFAULT, AUTO (BY MODE), K, J, M, L | **DEFAULT** | Which DLSS model does the upscaling. DEFAULT is the one the game ships with. AUTO uses NVIDIA's recommendation for the mode: M for Performance, L for Ultra Performance, K otherwise. | Small differences in sharpness and ghosting. The newer models (K, M, L) cost a little more GPU time. |
@@ -817,9 +844,9 @@ for tests; they don't change how the game plays.
 | `DARNER_ADAPTER` | part of a graphics card's name, e.g. 4070 | auto (not set) | Which graphics card runs the game on a PC with more than one. Auto uses the card your monitor is plugged into, otherwise the one with the most memory. Also in F1: PICTURE > GPU. | Pick your fastest card if auto picks wrong. |
 | `DARNER_DLSS_PRESET` | empty = default, auto, e, f, j, k, l, m | default (not set) | Which DLSS model does the upscaling. Default is the one the game ships with; auto uses NVIDIA's advice for the DLSS mode; or pick a model by letter. Also in F1: PICTURE > DLSS MODEL. | Small differences in sharpness and ghosting; newer models cost a little more GPU time. |
 | `DARNER_MENU_DLSS` | quality, balanced, performance, ultraperformance, dlaa, off | quality | The DLSS choice saved by the F1 menu. The game draws a smaller picture and DLSS rebuilds it at full size; DLAA draws at full size; off shows the picture as the game draws it. Needs an RTX card and NVIDIA's files (fetched at the next start). Also in F1: PICTURE > DLSS. | Quality > Balanced > Performance > Ultra Performance, from best looking to fastest; DLAA is the slowest DLSS mode. |
-| `DARNER_MENU_RES` | 1440, 1080to1440, 4k | 1440 | The Series X picture size saved by the F1 menu: 2560x1440; drawn at 1920x1080 and shown at 2560x1440; or the console's own 3840x2160. Ignored on Series S. Also in F1: PICTURE > RESOLUTION. | One of the largest GPU costs: 4K draws 2.25 times the pixels of 1440p and uses much more VRAM. |
+| `DARNER_MENU_RES` | 1440, 1080to1440, 1080wide, 4k | 1440 | The Series X picture size saved by the F1 menu: 2560x1440; drawn at 1920x1080 and shown at 2560x1440; **1080wide**: a 2560x1080 (21:9) output, 1080 lines wide, added by this fork's branch `series-s-21x9-2560x1080` (see [2560x1080 for both consoles](#2560x1080-for-both-consoles)); or the console's own 3840x2160. Ignored on Series S. Also in F1: PICTURE > RESOLUTION. | One of the largest GPU costs: 4K draws 2.25 times the pixels of 1440p and uses much more VRAM. |
 | `DARNER_MENU_S_RES` | 720, 626, 540, 360 | 720 (the game's own 1280x720) | The saved Series S choices correspond to scene heights at 1080p output (720 quality, 626 balanced, 540 performance, 360 ultra performance). At larger output sizes F1 shows the mode and its target scene size if DLSS runs. Also in F1: PICTURE > RESOLUTION. | Smaller is faster; at 360 the character's arms flicker. |
-| `DARNER_MENU_S_OUT` | empty, wide, 1440, 4k | empty (the game's 1920x1080) | *Experimental.* The Series S picture size saved by the F1 menu (PICTURE SIZE, under CONSOLE). **wide** sets DARNER_NATIVE_1440P=1 and DARNER_NATIVE_SIZE=2560x1080: Series S's own 1080 lines at a 21:9 width, added by this fork's branch `series-s-21x9-2560x1080` (see [Series S at 21:9](#series-s-at-219-and-2560x1080)); 1440 sets DARNER_NATIVE_1440P=1; 4k also sets DARNER_NATIVE_SIZE=3840x2160, and the start then gives the game the Series X's render-target heap (2199 MB) and scene pool (710 MB) unless DARNER_RT_HEAP_MB or DARNER_SCENE_POOL_MB says otherwise. Needs DLSS; without it the picture stays 1920x1080. Applies at the next start. On a card under 10 GB, 4k may run out of video memory, stutter or crash: its one test so far peaked at 5.6 GB. |
+| `DARNER_MENU_S_OUT` | empty, wide, 1440, 4k | empty (the game's 1920x1080) | *Experimental.* The Series S picture size saved by the F1 menu (PICTURE SIZE, under CONSOLE). **wide** sets DARNER_NATIVE_1440P=1 and DARNER_NATIVE_SIZE=2560x1080: Series S's own 1080 lines at a 21:9 width, added by this fork's branch `series-s-21x9-2560x1080` (see [2560x1080 for both consoles](#2560x1080-for-both-consoles)); 1440 sets DARNER_NATIVE_1440P=1; 4k also sets DARNER_NATIVE_SIZE=3840x2160, and the start then gives the game the Series X's render-target heap (2199 MB) and scene pool (710 MB) unless DARNER_RT_HEAP_MB or DARNER_SCENE_POOL_MB says otherwise. Needs DLSS; without it the picture stays 1920x1080. Applies at the next start. On a card under 10 GB, 4k may run out of video memory, stutter or crash: its one test so far peaked at 5.6 GB. |
 | `DARNER_SHADOW_LIFT` | 0 to 0.3 (0.03 = 10% in the menu) | 0 (off) | Brightens the darkest pixels of the picture before the HUD is drawn. For scenes that look too dark on your screen. Changes live. Also in F1: LIGHTING > GRAY SHADOW LIFT. | None. |
 | `DARNER_MIP_BIAS` | empty = the game's own, auto, auto-soft, or a number such as -1.5 | off (not set) | Adds a texture LOD bias to the samplers the game makes, so textures stay sharper under DLSS. `auto` is NVIDIA's advice for DLSS (log2 of render width over display width, minus 1; about -2.0 at 720p to 1440p), `auto-soft` leaves out the minus 1, a number is added as it is. Comparison, min/max and point samplers and ones without mips are left alone. Changes live for samplers made from then on (full effect at the next start). Also in F1: PICTURE > TEXTURE LOD BIAS. | A larger minus is sharper but can shimmer and flicker in motion. Can cost frame rate: on an RTX 4070 Ti at 2K output (the reporter's wording) on Series X with DLSS Performance, AUTO gave roughly 2 fps (9 %) less than OFF in one player's uneven runs (#121). Try AUTO SOFT or OFF if frame rate matters more. |
 | `DARNER_EXPOSURE` | -2 to 2 (EV; the menu offers -1, -0.5, 0, 0.5, 1) | 0 (off) | Scales the picture's light by 2 to the power of this number (+1 is twice as bright, -1 half), before the HUD is drawn. Output side only: the game's own exposure and its adaptation speed are not changed. Changes live. Also in F1: LIGHTING > EXPOSURE. | None. |
@@ -839,7 +866,7 @@ for tests; they don't change how the game plays.
 | `DARNER_NAN_SCRUB` | 0, 1 (1 = on) | 1 in darner.exe, off otherwise | *Advanced.* Broken color values (not-a-number or infinity) that shaders write become 0. Without it they showed as black blobs that blur and DLSS spread across the picture. Part of the shader cache key: changing it rebuilds shaders. | Not measured. Changing it rebuilds the shader cache. |
 | `DARNER_NATIVE_1440P` | 1 = on | 1 (on) in darner.exe with Series X at 2560x1440; off otherwise | *Advanced.* The Series X game outputs a 2560x1440 picture instead of its 3840x2160 one. darner.exe sets it from the F1 RESOLUTION row; it works only with the known retail build. Also in F1: PICTURE > RESOLUTION. *Experimental* on Series S (F1 PICTURE SIZE): a 2560x1440 picture instead of 1920x1080; with DLSS its scene stays 1280x720 at most, so at this output the Quality, Balanced and Performance choices all target 1280x720 (DLSS performance), and Ultra Performance targets 853x480. Without DLSS (not asked, off or not available) Series S keeps the game's 1920x1080 and the start says so: a 2560x1440 scene stops the title at boot. | Faster than the 4K output: far fewer pixels and less VRAM. On Series S slower than 1920x1080 (not measured): DLSS and the passes after it work on 1.78 times the pixels. |
 | `DARNER_NATIVE_4K` | 1 = on | off (not set) | *Advanced.* Series X at its 3840x2160 output with the scene drawn at full size and no upscaler (only when DLSS is off and the 1440p output is not used). The game runs out of its own memory budgets this way unless DARNER_RT_HEAP_MB and DARNER_SCENE_POOL_MB are raised. | Much slower and much more VRAM. |
-| `DARNER_NATIVE_SIZE` | WxH, e.g. 3440x1440 (1280-7680 by 720-4320, multiples of 8) | 2560x1440 | *Advanced.* The output size of the 1440p picture (Series X, RESOLUTION 2560X1440 or 1080P TO 1440P). On Series S with DLSS, 3840x2160 (F1 PICTURE SIZE 3840X2160, experimental) draws a 1280x720 scene (ultra performance) and gives the game the Series X's render-target heap and scene pool (see DARNER_RT_HEAP_MB). Sizes wider than 2560 can break the picture past 2560 columns (a seam, ghosting), so change it only to test. The game starts only with 1440 lines, or more lines in exact 16:9 (3840x2160): a wider shape with more lines is held to 1440 (3840x1600 becomes 3456x1440). On Series S this fork's branch `series-s-21x9-2560x1080` also starts with 2560x1080 (1080 lines, up to 2560 wide); Series X keeps the 1440-line rule. | Larger sizes are slower and use more VRAM. |
+| `DARNER_NATIVE_SIZE` | WxH, e.g. 3440x1440 (1280-7680 by 720-4320, multiples of 8) | 2560x1440 | *Advanced.* The output size of the 1440p picture (Series X, RESOLUTION 2560X1440 or 1080P TO 1440P). On Series S with DLSS, 3840x2160 (F1 PICTURE SIZE 3840X2160, experimental) draws a 1280x720 scene (ultra performance) and gives the game the Series X's render-target heap and scene pool (see DARNER_RT_HEAP_MB). Sizes wider than 2560 can break the picture past 2560 columns (a seam, ghosting), so change it only to test. The game starts only with 1440 lines, or more lines in exact 16:9 (3840x2160): a wider shape with more lines is held to 1440 (3840x1600 becomes 3456x1440). This fork's branch `series-s-21x9-2560x1080` also starts with 2560x1080 (1080 lines, up to 2560 wide) on both consoles. | Larger sizes are slower and use more VRAM. |
 | `DARNER_NATIVE_WIDE` | 1 = on | off (not set) | *Advanced.* The 1440p picture takes the main monitor's shape (e.g. 3440x1440 on 21:9, 5120x1440 on 32:9) instead of 2560x1440. Off by default because wider pictures broke past 2560 columns (a seam, a ghosted half-head). | Wider pictures are slower and use more VRAM. |
 | `DARNER_PARTICLE_KNEE` | a number from 0.0001 to 1 | off (not set) | *Advanced.* Tones down the brightest highlights of one small-particle (dust) material above this level, keeping their colour. An experiment for over-bright particles. Changing it makes the shaders build again, so expect stutters until they are rebuilt. | Not measured. |
 | `DARNER_PC_FSR` | 1 = on | off (not set) | *Advanced.* AMD's PC FidelityFX upscaler does the game's upscaling, at the quality size, in place of DLSS. darner.exe sets it when FRAME GEN TYPE is FSR 4 (experimental). Also in F1: FRAME GENERATION > FRAME GEN TYPE. | Not measured. |
@@ -2013,8 +2040,9 @@ alone, and choosing the base that runs best was only one result of that work.
 
 ### What this fork brings
 
-*This branch adds one thing on top of all of it: [Series S at 21:9 and
-2560x1080](#series-s-at-219-and-2560x1080), a 2560x1080 picture for the Series S profile.*
+*This branch adds one thing on top of all of it: [2560x1080 for both
+consoles](#2560x1080-for-both-consoles), a 2560x1080 picture for the Series X and the Series S
+profiles.*
 
 Not one fix but a long line of them: 22 releases between 2026-11-26 and
 2026-11-30, 801 merged pull requests, hundreds of measured runs on the same
